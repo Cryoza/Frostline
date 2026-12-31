@@ -1,0 +1,11 @@
+{
+  "name": "Frostline",
+  "description": "Ambient glass theme: charcoal glass over the blurred album art, with accents that follow every cover.",
+  "preview": "screenshots/preview.png",
+  "readme": "README.md",
+  "usercss": "Frostline/user.css",
+  "schemes": "Frostline/color.ini",
+  "include": ["https://cdn.jsdelivr.net/gh/Cryoza/Frostline@main/Frostline/theme.js"],
+  "authors": [{ "name": "Cryoza", "url": "https://github.com/Cryoza" }],
+  "tags": ["glass", "ambient", "dynamic", "blur", "dark"]
+}

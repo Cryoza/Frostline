@@ -1,0 +1,792 @@
+/* =====================================================================
+   Frostline 1.1.15 - ambient glass theme for Spicetify
+   Charcoal glass over the blurred album art; accents follow each cover.
+
+   Tweak it live: profile picture > Frostline settings.
+   Or change the defaults in the first :root block and `spicetify apply`.
+   ===================================================================== */
+
+:root {
+  /* --- Ambient backdrop (album art behind everything) --- */
+  --fl-art-blur: 70px;          /* blur of the album art. 40px = more detail, 100px = smoother */
+  --fl-art-opacity: 0.55;       /* 0 = no art, 1 = full strength */
+  --fl-art-brightness: 0.75;    /* lower = darker, moodier */
+  --fl-art-saturation: 1.25;    /* >1 = more vivid colours */
+
+  /* --- Glass panels (sidebar, main view, player bar) --- */
+  --fl-glass-rgb: 16, 18, 22;   /* charcoal tint of the glass */
+  --fl-glass-alpha: 0.32;       /* 0.20 = very see-through, 0.60 = nearly solid */
+  --fl-glass-blur: 14px;        /* only used when "Extra panel blur" is on (costs GPU) */
+  --fl-glass-border: rgba(255, 255, 255, 0.08); /* thin frosted edge */
+  --fl-radius: 12px;
+
+  --fl-colour-fade: 0.6s;       /* how fast accent/glow colours change between songs */
+
+  /* --- Set by theme.js, don't edit --- */
+  --fl-art: none;
+}
+
+/* Registered so colour changes between songs fade smoothly */
+@property --fl-accent        { syntax: "<color>"; inherits: true; initial-value: #7CC4FF; }
+@property --fl-accent-active { syntax: "<color>"; inherits: true; initial-value: #A9D8FF; }
+@property --fl-tint          { syntax: "<color>"; inherits: true; initial-value: #7CC4FF; }
+@property --fl-page          { syntax: "<color>"; inherits: true; initial-value: #16191E; }
+
+:root {
+  /* Spotify + Spicetify buttons follow the (album-driven) accent */
+  --spice-button: var(--fl-accent) !important;
+  --spice-button-active: var(--fl-accent-active) !important;
+}
+
+/* The colour fade runs only on the player bar and the backdrop glow (where
+   the accent is seen), not on the whole app: far less work per frame. */
+.Root__now-playing-bar > *,
+.Root__top-container::after {
+  transition: --fl-accent var(--fl-colour-fade) ease,
+              --fl-accent-active var(--fl-colour-fade) ease,
+              --fl-tint var(--fl-colour-fade) ease;
+}
+
+/* Derived values (no need to touch) */
+:root {
+  --fl-glass: rgba(var(--fl-glass-rgb), var(--fl-glass-alpha));
+  --fl-glass-strong: rgba(var(--fl-glass-rgb), calc(var(--fl-glass-alpha) + 0.18));
+  --fl-glass-soft: rgba(255, 255, 255, 0.05);
+  --fl-glass-hover: rgba(255, 255, 255, 0.08);
+  --fl-glass-press: rgba(255, 255, 255, 0.12);
+}
+
+/* ---------------------------------------------------------------------
+   1. Make Spotify's own surfaces transparent so the backdrop shows
+   --------------------------------------------------------------------- */
+.encore-dark-theme,
+.encore-dark-theme .encore-base-set,
+.encore-layout-themes {
+  --background-base: transparent !important;
+  --background-highlight: var(--fl-glass-hover) !important;
+  --background-press: var(--fl-glass-press) !important;
+  /* Menus, pop-ups and dialogs use these: keep them solid so text behind never shows */
+  --background-elevated-base: #1C1F24 !important;
+  --background-elevated-highlight: #272B31 !important;
+  --background-elevated-press: #2F343B !important;
+  --background-tinted-base: rgba(255, 255, 255, 0.07) !important;
+  --background-tinted-highlight: rgba(255, 255, 255, 0.11) !important;
+  --background-tinted-press: rgba(255, 255, 255, 0.15) !important;
+  --text-base: var(--spice-text) !important;
+  --text-subdued: var(--spice-subtext) !important;
+  --essential-bright-accent: var(--spice-button) !important;
+  --text-bright-accent: var(--spice-button) !important;
+  --text-announcement: var(--spice-button) !important;
+  --essential-announcement: var(--spice-button) !important;
+  --background-announcement: color-mix(in srgb, var(--fl-accent) 20%, transparent) !important;
+}
+
+/* Spotify's "green" buttons -> album accent with dark icon */
+.encore-bright-accent-set {
+  --background-base: var(--spice-button) !important;
+  --background-highlight: var(--spice-button-active) !important;
+  --background-press: var(--spice-button-active) !important;
+  --text-base: #0B0D10 !important;
+  --essential-base: #0B0D10 !important;
+}
+/* Play/pause icons shown over cover art (library, cards on hover) are white */
+.main-yourLibraryX-listItem button svg {
+  color: #FFFFFF !important;
+  fill: #FFFFFF !important;
+}
+
+/* ---------------------------------------------------------------------
+   2. The ambient backdrop: blurred album art + soft tint glow
+   --------------------------------------------------------------------- */
+.Root__top-container {
+  background-color: var(--spice-main) !important;
+  isolation: isolate;
+}
+
+.Root__top-container::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image: var(--fl-art);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  /* theme.js hands over an already blurred cover - no live blur here */
+  opacity: var(--fl-art-opacity);
+  transition: background-image 0.4s ease, opacity 0.6s ease;
+  will-change: transform;             /* keep the blurred art as its own cached layer */
+}
+
+.Root__top-container::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 55% at 15% 0%, color-mix(in srgb, var(--fl-tint) 18%, transparent), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, color-mix(in srgb, var(--fl-accent) 9%, transparent), transparent 70%),
+    linear-gradient(180deg, rgba(10, 11, 14, 0.25), rgba(10, 11, 14, 0.55));
+}
+
+/* Static background (setting): hide album art */
+html.fl-static .Root__top-container::before { opacity: 0; }
+
+/* ---------------------------------------------------------------------
+   3. Glass panels
+   --------------------------------------------------------------------- */
+.Root__right-sidebar,
+.Root__now-playing-bar {
+  background-color: transparent !important;
+}
+
+/* The panel itself gets the glass. Each is styled once (outer wrapper).
+   PERFORMANCE: the album art behind is already blurred, so the big panels
+   don't need their own backdrop-filter (that re-blurs on every scroll frame).
+   A light frosted top highlight gives the glass edge instead. */
+.Root__nav-bar,
+.Root__main-view,
+.Root__right-sidebar > div:not(.LayoutResizer__resize-bar) {
+  overflow: hidden;   /* clip Spotify's inner layers so no dark corners peek out */
+  background-color: var(--fl-glass) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.045), transparent 140px) !important;
+  border: 1px solid var(--fl-glass-border);
+  border-radius: var(--fl-radius) !important;
+}
+html.fl-panel-blur .Root__nav-bar,
+html.fl-panel-blur .Root__main-view,
+html.fl-panel-blur .Root__right-sidebar > div:not(.LayoutResizer__resize-bar) {
+  backdrop-filter: blur(var(--fl-glass-blur));
+}
+
+.Root__now-playing-bar {
+  background-color: var(--fl-glass-strong) !important;
+  border-top: 1px solid var(--fl-glass-border);
+}
+
+/* Closed Now Playing sidebar: Spotify keeps a 40px "peek" strip that relied
+   on an opaque background. Hide it until you hover it. */
+.Root__right-sidebar > div.Root__right-sidebar-collapsed.Root__right-sidebar-peek,
+.Root__right-sidebar > div.Root__right-sidebar-collapsed {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+.Root__right-sidebar-collapsed .Root__right-sidebar-peekContent,
+.Root__right-sidebar-collapsed [aria-hidden="true"] {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+.main-nowPlayingBar-nowPlayingBar {
+  background: transparent !important;
+}
+
+/* Top bar (search, profile): transparent, frosts when scrolling */
+.Root__globalNav,
+#global-nav-bar {
+  background: transparent !important;
+}
+.main-globalNav-searchInputContainer input,
+.main-topBar-searchBar {
+  background-color: var(--fl-glass-soft) !important;
+  border: 1px solid var(--fl-glass-border) !important;
+}
+
+/* Remove Spotify's per-playlist colour banners so the ambient art shows */
+.main-entityHeader-backgroundColor,
+.main-actionBarBackground-background,
+.playlist-playlist-actionBarBackground-background,
+[class*="actionBarBackground-background"],
+[data-testid="overscroll-background"] {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+/* Newer pages (e.g. personalised playlists with filter chips) paint the same
+   colour slab with a differently named layer: either an empty div with an
+   inline colour, or an inline --background-base. Clear those too; the
+   sticky bars keep their page colour through their own rules. */
+.main-view-container div:empty[style*="background"]:not([style*="url("]) {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+.main-view-container [style*="--background-base"]:not(.main-topBar-background):not(.main-trackList-trackListHeader) {
+  --background-base: transparent !important;
+}
+
+/* ---------------------------------------------------------------------
+   4. Cards, rows, menus
+   --------------------------------------------------------------------- */
+.main-card-card,
+.main-card-cardContainer {
+  background-color: transparent !important;
+  border-radius: var(--fl-radius);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+.main-card-card:hover,
+.main-card-cardContainer:hover {
+  background-color: var(--fl-glass-hover) !important;
+}
+
+.main-trackList-trackListRow:hover {
+  background-color: var(--fl-glass-hover) !important;
+}
+.main-trackList-trackListRow.main-trackList-selected,
+.main-trackList-trackListRow[aria-selected="true"],
+[role="row"][aria-selected="true"] > .main-trackList-trackListRow {
+  background-color: color-mix(in srgb, var(--fl-accent) 16%, transparent) !important;
+}
+
+/* All menus (right-click, profile menu, ...): solid charcoal */
+.main-contextMenu-menu,
+#context-menu ul,
+[data-tippy-root] [role="menu"],
+ul[role="menu"] {
+  background-color: #1C1F24 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+.main-contextMenu-menuItem button:hover,
+.main-contextMenu-menuItem a:hover,
+[role="menu"] [role^="menuitem"]:hover,
+[role="menu"] li > button:hover,
+[role="menu"] li > a:hover {
+  background-color: color-mix(in srgb, var(--fl-accent) 20%, #1C1F24) !important;
+}
+
+/* ---------------------------------------------------------------------
+   5. Accent details
+   --------------------------------------------------------------------- */
+.progress-bar {
+  --fg-color: var(--spice-button) !important;
+  --is-active-fg-color: var(--spice-button-active) !important;
+  --bg-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+/* Soft glow on the big play buttons */
+.main-playButton-PlayButton button > span {
+  box-shadow: 0 6px 22px color-mix(in srgb, var(--fl-accent) 35%, transparent);
+}
+
+/* Thin, unobtrusive scrollbars */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--fl-accent) 45%, transparent); }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------------------------------------------------------------------
+   6. Lyrics (full lyrics page, Now Playing sidebar, cinema/fullscreen)
+   --------------------------------------------------------------------- */
+/* Spotify paints lyrics on a flat per-song colour; replace with the glass */
+.lyrics-lyrics-background { display: none !important; }
+
+.lyrics-lyrics-container,
+[style*="--lyrics-color-background"] {
+  --lyrics-color-background: transparent !important;
+  --lyrics-color-active: #FFFFFF !important;
+  --lyrics-color-passed: rgba(255, 255, 255, 0.62) !important;
+  --lyrics-color-inactive: rgba(255, 255, 255, 0.32) !important;
+  --lyrics-color-messaging: rgba(255, 255, 255, 0.5) !important;
+  background-color: transparent !important;
+}
+
+.lyrics-lyricsContent-lyric {
+  transition: color 0.25s ease, text-shadow 0.4s ease;
+}
+.lyrics-lyricsContent-lyric:hover { color: #FFFFFF !important; }
+
+/* Current line glows in the album accent */
+.lyrics-lyricsContent-active {
+  color: #FFFFFF !important;
+  text-shadow: 0 0 18px color-mix(in srgb, var(--fl-accent) 70%, transparent),
+               0 0 42px color-mix(in srgb, var(--fl-accent) 35%, transparent);
+}
+
+/* Lyrics card in the Now Playing sidebar */
+.main-nowPlayingView-section,
+.main-nowPlayingView-lyricsGradient {
+  background: var(--fl-glass-soft) !important;
+  border: 1px solid var(--fl-glass-border);
+  border-radius: var(--fl-radius) !important;
+}
+.main-nowPlayingView-content.main-nowPlayingView-gradient,
+[data-npv-root] {
+  background: none !important;
+}
+
+/* Full-screen view (with or without lyrics): its own opaque layer with the
+   blurred art, so the normal app underneath never shows through */
+.Root__cinema-view {
+  background-color: var(--spice-main) !important;
+  isolation: isolate;
+  overflow: hidden;
+}
+/* Spotify paints a flat song-coloured slab (an empty layer div) inside this
+   view; clear those decorative layers so the blurred cover shows instead.
+   Progress bars, cover images and anything with content are left alone. */
+.Root__cinema-view div:empty:not([style*="url("]):not([class*="rogress"]):not([class*="slider" i]):not([data-testid]) {
+  background-color: transparent !important;   /* colour only: images (artist image) stay */
+}
+.Root__cinema-view {
+  --lyrics-color-background: transparent !important;
+}
+.Root__cinema-view::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--fl-art) center / cover no-repeat;
+  opacity: calc(var(--fl-art-opacity) * 0.8);
+  will-change: transform;
+}
+
+/* Fallback only (canvas unavailable): CSS blurs the raw cover */
+html.fl-cssblur .Root__top-container::before,
+html.fl-cssblur .Root__cinema-view::before {
+  inset: -80px;
+  filter: blur(var(--fl-art-blur)) brightness(var(--fl-art-brightness)) saturate(var(--fl-art-saturation));
+}
+
+/* ---------------------------------------------------------------------
+   7. Windows minimise / maximise / close area
+   Spotify's native buttons put a dark layer over the page; this strip
+   (created by theme.js) brightens what is under it so it matches the glass.
+   --------------------------------------------------------------------- */
+#fl-window-controls {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 9999;
+  pointer-events: none;
+  backdrop-filter: brightness(2.1);       /* cancels the native dark layer */
+}
+html[dir="rtl"] #fl-window-controls { right: auto; left: 0; }
+
+/* ---------------------------------------------------------------------
+   8. Search dropdown: solid so suggestions are always readable
+   --------------------------------------------------------------------- */
+#search-dropdown > div,
+#recent-searches-dropdown > div,
+#search-suggestions-loading-dropdown > div {
+  background-color: #1C1F24 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--fl-radius) !important;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+#search-dropdown [role="option"]:hover,
+#search-dropdown [aria-selected="true"],
+#recent-searches-dropdown [role="option"]:hover,
+#recent-searches-dropdown [aria-selected="true"] {
+  background-color: color-mix(in srgb, var(--fl-accent) 14%, transparent) !important;
+}
+
+/* ---------------------------------------------------------------------
+   9. Home page: drop Spotify's solid coloured header band
+   --------------------------------------------------------------------- */
+.main-home-homeHeader {
+  background: none !important;
+  background-color: transparent !important;
+  background-image: linear-gradient(180deg,
+    color-mix(in srgb, var(--fl-tint) 14%, transparent) 0%, transparent 100%) !important;
+}
+
+/* ---------------------------------------------------------------------
+   10. Player bar: glass controls that follow the album colour
+   --------------------------------------------------------------------- */
+/* Floating glass "island" player (setting: Floating player bar) */
+html.fl-float .Root__now-playing-bar {
+  margin: 0 0 var(--panel-gap, 8px);
+  border: 1px solid var(--fl-glass-border) !important;
+  border-radius: calc(var(--fl-radius) + 4px) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+/* Cover art: rounded with a soft album-colour glow */
+.main-nowPlayingWidget-coverArt,
+.main-coverSlotCollapsed-container {
+  border-radius: 8px !important;
+  overflow: hidden;
+  box-shadow: 0 4px 18px color-mix(in srgb, var(--fl-accent) 35%, transparent);
+  transition: box-shadow var(--fl-colour-fade) ease;
+}
+
+/* Progress + volume bars: frosted track, glowing album-colour fill */
+.x-progressBar-progressBarBg,
+.x-progressBar-background {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  border-radius: 99px !important;
+}
+.x-progressBar-fillColor,
+.x-progressBar-progressFillColor {
+  background: linear-gradient(90deg, var(--fl-accent), var(--fl-accent-active)) !important;
+  border-radius: 99px !important;
+}
+.progress-bar__slider,
+.x-progressBar-handle {
+  background-color: #FFFFFF !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fl-accent) 35%, transparent),
+              0 0 12px color-mix(in srgb, var(--fl-accent) 70%, transparent) !important;
+}
+
+/* Control icons: soft by default, white + accent glow on hover */
+.player-controls__buttons button,
+.main-nowPlayingBar-extraControls button,
+.volume-bar__icon-button {
+  border-radius: 50%;
+  transition: color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+.player-controls__buttons button:hover,
+.main-nowPlayingBar-extraControls button:hover,
+.volume-bar__icon-button:hover {
+  color: #FFFFFF !important;
+  box-shadow: 0 0 12px -2px color-mix(in srgb, var(--fl-accent) 60%, transparent);
+}
+.player-controls__buttons button:active { transform: scale(0.92); }
+
+/* Active toggles (shuffle, repeat, lyrics, queue...) glow in the accent */
+.player-controls__buttons button[aria-checked="true"],
+.main-nowPlayingBar-extraControls button[aria-pressed="true"],
+.main-nowPlayingBar-extraControls button[data-active="true"],
+.main-shuffleButton-active {
+  color: var(--fl-accent) !important;
+  background-color: color-mix(in srgb, var(--fl-accent) 14%, transparent) !important;
+}
+
+/* Play / pause: frosted white pill with album glow */
+.main-playPauseButton-button,
+[data-testid="control-button-playpause"] {
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #0B0D10 !important;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--fl-accent) 22%, transparent),
+              0 4px 16px color-mix(in srgb, var(--fl-accent) 45%, transparent);
+  transition: box-shadow var(--fl-colour-fade) ease, transform 0.15s ease;
+}
+.main-playPauseButton-button:hover,
+[data-testid="control-button-playpause"]:hover { transform: scale(1.06); }
+
+/* "Lossless" / Hi-Fi badge: tagged by theme.js (found by its text) */
+.fl-quality-badge,
+.fl-quality-badge * {
+  color: var(--fl-accent-active) !important;
+  fill: var(--fl-accent-active) !important;
+}
+.fl-quality-badge {
+  display: inline-block;
+  background: color-mix(in srgb, var(--fl-accent) 16%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--fl-accent) 38%, transparent);
+  border-radius: 99px;
+  padding: 0 7px;
+  line-height: 1.5;
+  text-shadow: 0 0 8px color-mix(in srgb, var(--fl-accent) 55%, transparent);
+  text-decoration: none !important;
+}
+
+/* ---------------------------------------------------------------------
+   11. Extras
+   --------------------------------------------------------------------- */
+/* Film grain on the backdrop: makes glass feel physical (setting: Film grain).
+   Tiny static SVG, rendered once and cached, so it costs nothing per frame. */
+html.fl-grain .Root__top-container::after {
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    radial-gradient(ellipse 70% 55% at 15% 0%, color-mix(in srgb, var(--fl-tint) 18%, transparent), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 100% 100%, color-mix(in srgb, var(--fl-accent) 9%, transparent), transparent 70%),
+    linear-gradient(180deg, rgba(10, 11, 14, 0.25), rgba(10, 11, 14, 0.55));
+}
+
+/* Cards lift slightly with an album-colour rim on hover */
+.main-card-card:hover,
+.main-card-cardContainer:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35),
+              0 0 0 1px color-mix(in srgb, var(--fl-accent) 25%, transparent);
+}
+
+/* Text selection in the accent */
+::selection { background: color-mix(in srgb, var(--fl-accent) 45%, transparent); color: #FFFFFF; }
+
+/* Respect Windows "Show animations" off */
+@media (prefers-reduced-motion: reduce) {
+  :root { --fl-colour-fade: 0s; }
+  .Root__top-container::before { transition: none !important; }
+  .main-card-card:hover, .main-card-cardContainer:hover { transform: none; }
+}
+
+/* Settings panel (profile picture > Frostline settings) */
+.fl-settings { display: grid; gap: 14px; padding: 4px 2px; font-size: 14px; }
+.fl-settings h3 { margin: 8px 0 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--spice-subtext); }
+.fl-row { display: grid; grid-template-columns: 1fr 170px 52px; align-items: center; gap: 12px; }
+.fl-row.fl-check { grid-template-columns: 1fr auto; }
+.fl-row output { text-align: right; color: var(--spice-subtext); font-variant-numeric: tabular-nums; }
+.fl-row input[type="range"] { accent-color: var(--fl-accent); width: 100%; }
+.fl-row input[type="checkbox"] { accent-color: var(--fl-accent); width: 18px; height: 18px; }
+.fl-settings .fl-reset {
+  justify-self: start; margin-top: 6px; padding: 6px 14px; border-radius: 99px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.08); color: var(--spice-text); border: 1px solid var(--fl-glass-border);
+}
+.fl-settings .fl-reset:hover { background: color-mix(in srgb, var(--fl-accent) 20%, transparent); }
+.fl-settings .fl-status { margin: 4px 0 0; font-size: 12px; color: var(--spice-subtext); }
+
+/* ---------------------------------------------------------------------
+   12. Sticky bars when scrolling a playlist/album
+   --------------------------------------------------------------------- */
+/* Title bar + column titles take the colour of the open playlist/album
+   cover (set by theme.js as --fl-page). Solid, so nothing shows through. */
+.main-topBar-background {
+  background-color: var(--fl-page) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent) !important;
+}
+.main-topBar-overlay { background: transparent !important; }
+.main-trackList-trackListHeader {
+  --background-base: color-mix(in srgb, var(--fl-page) 85%, #000) !important;
+  background-color: color-mix(in srgb, var(--fl-page) 85%, #000) !important;
+  border-bottom: 1px solid var(--fl-glass-border);
+  border-radius: 8px;
+}
+
+/* Artist page: rows scrolled over the header photo get a glass backing */
+[data-testid="artist-page"] {
+  --background-base: rgba(var(--fl-glass-rgb), 0.9) !important;
+}
+
+/* Settings > Zoom level: no stacked light boxes */
+label.x-settings-zoomRadioWrapper,
+.x-settings-zoomRadioWrapper > div {
+  background-color: transparent !important;
+}
+.x-settings-zoomRadioGroup::before { background-color: rgba(255, 255, 255, 0.15) !important; }
+
+/* Carousels (search shelves etc.): Spotify's edge fades are painted in its old
+   solid base colour, which shows as dark boxes on glass */
+.search-searchCategory-contentArea::before,
+.search-searchCategory-contentArea::after {
+  display: none !important;
+}
+
+/* ---------------------------------------------------------------------
+   13. Library list hover: light tinted glass
+   --------------------------------------------------------------------- */
+.main-yourLibraryX-listItem:hover,
+.main-yourLibraryX-listItem:focus-within {
+  background-color: color-mix(in srgb, var(--fl-accent) 14%, rgba(255, 255, 255, 0.07)) !important;
+  border-radius: 8px;
+}
+.main-yourLibraryX-listItem:hover *,
+.main-yourLibraryX-listItem:focus-within * {
+  --background-highlight: transparent !important;
+  --background-press: transparent !important;
+}
+/* Currently playing item: brighter accent so it reads on any hover */
+.main-yourLibraryX-listItem [data-encore-id="text"][class*="Accent"],
+.main-yourLibraryX-listItem [style*="--text-bright-accent"] {
+  color: var(--fl-accent-active) !important;
+}
+
+/* Now Playing sidebar cards stay see-through glass (menus elsewhere are solid) */
+.Root__right-sidebar {
+  --background-elevated-base: rgba(255, 255, 255, 0.06) !important;
+  --background-elevated-highlight: rgba(255, 255, 255, 0.10) !important;
+}
+
+/* ---------------------------------------------------------------------
+   14. Spicetify Marketplace page: header bar matches the glass
+   --------------------------------------------------------------------- */
+.marketplace-header {
+  background-color: rgba(var(--fl-glass-rgb), 0.92) !important;
+  border: 1px solid var(--fl-glass-border);
+  border-radius: var(--fl-radius);
+  padding: 8px 12px !important;
+  margin-bottom: 8px;
+}
+.marketplace-header__label { font-size: 1rem; }
+.marketplace-header-icon-button,
+.marketplace-sort-bar button,
+.searchbar-bar {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid var(--fl-glass-border) !important;
+  border-radius: 99px !important;
+}
+.marketplace-header-icon-button:hover,
+.marketplace-sort-bar button:hover {
+  background-color: color-mix(in srgb, var(--fl-accent) 18%, transparent) !important;
+}
+
+/* Home filter chips bar (All / Music / Podcasts) when scrolled: glass, not a
+   solid song-coloured slab */
+.main-home-filterChipsSection {
+  --background-base: var(--fl-page) !important;
+  border-bottom: 1px solid var(--fl-glass-border);
+}
+.main-home-filterChipsSection::after {
+  background: transparent !important;
+}
+
+/* ---------------------------------------------------------------------
+   15. Hidden Now Playing: no leftover line, main view takes the full width
+   (setting: "Hidden Now Playing gives full width")
+   --------------------------------------------------------------------- */
+html.fl-npv-closed .Root__right-sidebar .LayoutResizer__resize-bar {
+  display: none !important;
+}
+html.fl-npv-full.fl-npv-closed .Root__right-sidebar {
+  display: none !important;
+}
+html.fl-npv-full.fl-npv-closed .Root__main-view {
+  grid-column-end: -1 !important;
+  margin-right: var(--fl-npv-trim, 0px);   /* theme.js lines it up with the player bar */
+}
+
+/* Small glass tab on the right edge to reopen Now Playing */
+#fl-npv-tab {
+  display: none;
+  position: fixed;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 50;
+  width: 16px;
+  height: 72px;
+  padding: 0;
+  border: 1px solid var(--fl-glass-border);
+  border-right: none;
+  border-radius: 10px 0 0 10px;
+  background: rgba(var(--fl-glass-rgb), 0.75);
+  color: var(--spice-text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.15s ease, width 0.15s ease, background-color 0.15s ease;
+}
+#fl-npv-tab:hover {
+  opacity: 1;
+  width: 24px;
+  background: color-mix(in srgb, var(--fl-accent) 30%, rgba(var(--fl-glass-rgb), 0.9));
+}
+html.fl-npv-closed #fl-npv-tab { display: block; }
+html.fl-cinema #fl-npv-tab { display: none; }
+
+/* ---------------------------------------------------------------------
+   16. Performance mode (setting): smaller, cheaper backdrop and no
+   decorative effects. Same look, much less GPU work.
+   --------------------------------------------------------------------- */
+html.fl-perf {
+  --fl-art-blur: 40px !important;     /* with the 64px cover this is just as smooth */
+  --fl-colour-fade: 0s !important;
+}
+html.fl-perf .Root__top-container::before,
+html.fl-perf .Root__cinema-view::before {
+  transition: none !important;
+}
+html.fl-perf .Root__top-container::after {
+  background: linear-gradient(180deg, rgba(10, 11, 14, 0.25), rgba(10, 11, 14, 0.55)) !important;
+}
+html.fl-perf .main-card-card:hover,
+html.fl-perf .main-card-cardContainer:hover {
+  transform: none !important;
+  box-shadow: none !important;
+}
+html.fl-perf .player-controls__buttons button,
+html.fl-perf .main-nowPlayingBar-extraControls button,
+html.fl-perf .volume-bar__icon-button {
+  box-shadow: none !important;
+}
+html.fl-perf .main-nowPlayingWidget-coverArt,
+html.fl-perf .main-coverSlotCollapsed-container,
+html.fl-perf .main-playPauseButton-button,
+html.fl-perf [data-testid="control-button-playpause"],
+html.fl-perf .main-playButton-PlayButton button > span,
+html.fl-perf.fl-float .Root__now-playing-bar {
+  box-shadow: none !important;
+}
+html.fl-perf .fl-quality-badge,
+html.fl-perf .lyrics-lyricsContent-active {
+  text-shadow: none !important;
+}
+html.fl-perf.fl-panel-blur .Root__nav-bar,
+html.fl-perf.fl-panel-blur .Root__main-view,
+html.fl-perf.fl-panel-blur .Root__right-sidebar > div {
+  backdrop-filter: none !important;
+}
+
+/* ---------------------------------------------------------------------
+   17. Full-window and full-screen views (lyrics / cover): the view covers
+   the whole window edge to edge and is the only thing on screen. Spotify's
+   top bar is hidden (the view has its own header); the player bar is hidden
+   too and fades in only while the mouse is over the bottom edge.
+   --------------------------------------------------------------------- */
+html.fl-cinema .Root__top-container {
+  background-color: #000 !important;
+}
+.Root__cinema-view {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 1000;                      /* above every app panel and button */
+  border: none !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+}
+html.fl-cinema .Root__top-container > .Root__globalNav,
+html.fl-cinema #fl-window-controls,
+html.fl-cinema #fl-npv-tab {
+  display: none !important;
+}
+html.fl-cinema .Root__top-container > .Root__now-playing-bar {
+  position: relative;
+  z-index: 1001;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+html.fl-cinema .Root__top-container > .Root__now-playing-bar:hover,
+html.fl-cinema .Root__top-container > .Root__now-playing-bar:focus-within {
+  opacity: 1;
+}
+/* The view's own header row (tagged by theme.js; class names as fallback):
+   in a window, keep its buttons clear of the minimise/maximise/close buttons */
+html:not(.fullscreen) [data-fl-cinema-head],
+html:not(.fullscreen) .Root__cinema-view .XsSWx3aR_OYA3GMIEk7S {
+  padding-left: 72px !important;    /* clear of Spotify's ··· menu */
+  padding-right: 160px !important;  /* clear of the window buttons */
+}
+/* The top strip of the window counts as the title bar (for dragging);
+   the view's own buttons must opt out of that or clicks never reach them */
+.Root__cinema-view button,
+.Root__cinema-view a,
+.Root__cinema-view [role="button"] {
+  -webkit-app-region: no-drag;
+}
+/* While the full-window view is open, stop drawing what it covers: the
+   sidebars (incl. the Now Playing canvas video) and the app backdrop. */
+html.fl-cinema .Root__top-container > .Root__nav-bar,
+html.fl-cinema .Root__top-container > .Root__right-sidebar {
+  visibility: hidden;
+}
+html.fl-cinema .Root__top-container::before,
+html.fl-cinema .Root__top-container::after {
+  visibility: hidden;                 /* kept ready, so leaving the view is instant */
+}
+.Root__cinema-view { visibility: visible !important; }
+
+/* Tiny no-op animations: theme.js hears them start and knows at once when
+   the full-window view or a collapsed Now Playing appears (no polling). */
+@property --fl-seen { syntax: "<number>"; inherits: false; initial-value: 0; }
+@keyframes fl-seen-a { to { --fl-seen: 1; } }
+@keyframes fl-seen-b { to { --fl-seen: 1; } }
+.Root__cinema-view::after,
+.Root__right-sidebar-collapsed::after {
+  content: "";
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  animation: fl-seen-a 1ms;
+}
+.Root__right-sidebar-collapsed::after { animation-name: fl-seen-b; }
